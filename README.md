@@ -33,7 +33,19 @@ NEXT_PUBLIC_SITE_URL=https://your-domain.com
 - `sitemap.xml`, `robots.txt`, web manifest, SVG favicon
 - All content server-rendered (statically prerendered), semantic headings with a single `h1`, skip link, reduced-motion support
 
-## Contact form
+## Contact form (Resend)
 
-The two-step form opens the visitor's email app with the message pre-filled (no backend needed).
-To receive submissions directly, wire `submit()` in `src/components/Contact.tsx` to a service such as Resend or Formspree.
+Submissions POST to `src/app/api/contact/route.ts`, which validates the input server-side and emails it to
+`CONTACT_TO_EMAIL` via Resend (Reply-To is set to the visitor, so you can just hit reply).
+Includes a honeypot spam trap and a basic per-IP rate limit (5 per 10 min).
+
+Required environment variables (see `.env.example`; real values live in the git-ignored `.env`):
+
+| Variable | Purpose |
+| --- | --- |
+| `RESEND_API_KEY` | Resend API key (server-only) |
+| `CONTACT_TO_EMAIL` | Where enquiries are delivered |
+| `RESEND_FROM` | Sender. `onboarding@resend.dev` works until you verify your own domain in Resend |
+| `NEXT_PUBLIC_SITE_URL` | Public site URL for SEO |
+
+`.env` is not deployed with your code — add the same variables in your hosting provider's settings.

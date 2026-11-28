@@ -16,8 +16,11 @@ export default function Contact() {
   const [data, setData] = useState({ name: "", email: "", phone: "", priority: priorities[1], topic: "", message: "", consent: false });
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [website, setWebsite] = useState(""); // honeypot
 
   const set = (k: keyof typeof data, v: string | boolean) => setData((d) => ({ ...d, [k]: v }));
+  const empty = { name: "", email: "", phone: "", priority: priorities[1], topic: "", message: "", consent: false };
 
   const next = () => {
     if (!data.name.trim()) return setError("Please enter your name.");
@@ -26,25 +29,31 @@ export default function Contact() {
     setStep(2);
   };
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (sending) return;
     if (step === 1) return next();
     if (!data.topic) return setError("Please choose what you need help with.");
     if (data.message.trim().length < 10) return setError("Please add a short message (at least 10 characters).");
     if (!data.consent) return setError("Please agree to be contacted about your enquiry.");
     setError("");
-    const subject = `New enquiry: ${data.topic} — ${data.name}`;
-    const body = [
-      `Name: ${data.name}`,
-      `Email: ${data.email}`,
-      ...(data.phone ? [`Phone: ${data.phone}`] : []),
-      `Timeline: ${data.priority}`,
-      `Topic: ${data.topic}`,
-      "",
-      data.message,
-    ].join("\n");
-    window.location.href = `mailto:${site.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-    setSent(true);
+    setSending(true);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...data, website }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Something went wrong. Please try again.");
+      setSent(true);
+      setData(empty);
+      setStep(1);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -84,7 +93,7 @@ export default function Contact() {
         </div>
 
         <div data-reveal="up" className="lg:col-span-7">
-          <form onSubmit={submit} noValidate className="glow-card p-6 md:p-10" aria-describedby={error ? "form-error" : undefined}>
+          <form onSubmit={submit} noValidate className="glow-card relative p-6 md:p-10" aria-describedby={error ? "form-error" : undefined}>
             <div className="mb-8 flex items-center justify-between">
               <p className="font-display text-lg">{step === 1 ? "About you" : "Your project"}</p>
               <div className="flex items-center gap-3 text-sm text-mist">
@@ -95,7 +104,32 @@ export default function Contact() {
               </div>
             </div>
 
-            {step === 1 ? (
+            {/* Honeypot field — hidden from people, bots tend to fill it */}
+            <input
+              type="text"
+              name="website"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              className="absolute -left-[9999px] h-0 w-0 opacity-0"
+            />
+
+            {sent ? (
+              <div role="status" className="py-10 text-center">
+                <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full border border-emerald-400/50 bg-emerald-400/10 text-3xl text-emerald-400">
+                  ✓
+                </div>
+                <p className="font-display text-2xl font-semibold">Message sent — thank you!</p>
+                <p className="mx-auto mt-3 max-w-sm text-mist">
+                  I&apos;ve received your enquiry and will get back to you within one working day.
+                </p>
+                <button type="button" onClick={() => setSent(false)} className="btn-ghost mt-8 !px-6 !py-3 text-sm">
+                  Send another message
+                </button>
+              </div>
+            ) : step === 1 ? (
               <div className="space-y-5">
                 <div className="grid gap-5 md:grid-cols-2">
                   <label className="block">
@@ -157,27 +191,30 @@ export default function Contact() {
               </div>
             )}
 
-            <p id="form-error" role="alert" className="mt-5 min-h-6 text-sm text-rose-400">
-              {error}
-            </p>
-            {sent && (
-              <p role="status" className="mb-4 text-sm text-emerald-400">
-                Your email app should open with the message ready to send. If it doesn&apos;t, write to {site.email}.
-              </p>
+            {!sent && (
+              <>
+                <p id="form-error" role="alert" className="mt-5 min-h-6 text-sm text-rose-400">
+                  {error}
+                </p>
+                <div className="mt-2 flex items-center justify-between gap-4">
+                  {step === 2 ? (
+                    <button type="button" disabled={sending} onClick={() => { setError(""); setStep(1); }} className="btn-ghost !px-6 !py-3 text-sm disabled:opacity-50">
+                      Back
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  <button type="submit" disabled={sending} aria-busy={sending} className="btn-primary disabled:cursor-wait disabled:opacity-70">
+                    {step === 1 ? "Next" : sending ? "Sending…" : "Send message"}
+                    {sending ? (
+                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" aria-hidden="true" />
+                    ) : (
+                      <Arrow className="h-5 w-5" />
+                    )}
+                  </button>
+                </div>
+              </>
             )}
-
-            <div className="mt-2 flex items-center justify-between gap-4">
-              {step === 2 ? (
-                <button type="button" onClick={() => { setError(""); setStep(1); }} className="btn-ghost !px-6 !py-3 text-sm">
-                  Back
-                </button>
-              ) : (
-                <span />
-              )}
-              <button type="submit" className="btn-primary">
-                {step === 1 ? "Next" : "Send message"} <Arrow className="h-5 w-5" />
-              </button>
-            </div>
           </form>
         </div>
       </div>

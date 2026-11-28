@@ -1,6 +1,6 @@
 export const site = {
   // Change this to your real domain before deploying (used for canonical URLs, sitemap, OG tags).
-  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://alihasan.dev",
+  url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://alihasan.technifyzone.pk",
   name: "Ali Hasan",
   role: "Full-Stack Developer",
   title: "Ali Hasan — Full-Stack Developer | Node.js, React, Next.js & AI Integration",
